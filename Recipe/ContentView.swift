@@ -10,51 +10,75 @@ import SwiftData
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @Query(sort: \Recipe.timestamp, order: .reverse) private var recipes: [Recipe]
+    @State private var showingAddForm = false
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
+        NavigationStack {
+            Group {
+                if recipes.isEmpty {
+                    emptyState
+                } else {
+                    recipeList
                 }
-                .onDelete(perform: deleteItems)
             }
-#if os(macOS)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-#endif
+            .navigationTitle("Recipes")
             .toolbar {
-#if os(iOS)
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-#endif
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showingAddForm = true
+                    } label: {
+                        Label("Add Recipe", systemImage: "plus")
                     }
                 }
             }
-        } detail: {
-            Text("Select an item")
+            .sheet(isPresented: $showingAddForm) {
+                NavigationStack {
+                    RecipeFormView()
+                }
+            }
         }
     }
 
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
+    private var emptyState: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "book.closed")
+                .font(.system(size: 56))
+                .foregroundStyle(.quaternary)
+            Text("No Recipes Yet")
+                .font(.title2)
+                .fontWeight(.semibold)
+            Text("Tap the + button to add your first recipe.")
+                .font(.body)
+                .foregroundStyle(.secondary)
+            Button {
+                showingAddForm = true
+            } label: {
+                Text("Add Recipe")
+                    .fontWeight(.medium)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func deleteItems(offsets: IndexSet) {
+    private var recipeList: some View {
+        List {
+            ForEach(recipes) { recipe in
+                NavigationLink(destination: RecipeDetailView(recipe: recipe)) {
+                    RecipeRowView(recipe: recipe)
+                }
+            }
+            .onDelete(perform: deleteRecipes)
+        }
+        .listStyle(.plain)
+    }
+
+    private func deleteRecipes(offsets: IndexSet) {
         withAnimation {
             for index in offsets {
-                modelContext.delete(items[index])
+                modelContext.delete(recipes[index])
             }
         }
     }
@@ -62,5 +86,5 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
+        .modelContainer(for: Recipe.self, inMemory: true)
 }
